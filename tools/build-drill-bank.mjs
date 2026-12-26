@@ -14,6 +14,7 @@ import { phaseFiles, countMounts } from './lib.mjs';
 
 const OUT = 'assets/drills.json';
 const IDS = 'reference/drill-ids.json';
+export const UNITS = 'assets/units.js';
 
 // mount() を横取りして設定を捕まえる。app.js は末尾で window に代入する
 // ため、setter を先に仕込んでおけば確実に掴める。
@@ -154,11 +155,27 @@ export async function build(opts) {
   // のに差分が出て、生成物が最新かの検査が当てにならなくなる。
   const bank = { version: 1, units: sortDeep(units) };
   const text = JSON.stringify(bank, null, 1) + '\n';
+  const unitsText = unitsJs(bank.units);
   if (write) {
     writeFileSync(OUT, text);
+    writeFileSync(UNITS, unitsText);
     writeFileSync(IDS, registerIds(units));
   }
-  return { ok: true, total, units: Object.keys(units).length, text };
+  return { ok: true, total, units: Object.keys(units).length, text, unitsText };
+}
+
+// 目次のカードに進み具合を出すための、単元名とドリルごとの問題数。
+// 目次は file:// でも動く必要があり、設問バンクを XHR で読めない。
+// JSON ではなく script で読める形にする。
+function unitsJs(units) {
+  const out = {};
+  for (const [unit, u] of Object.entries(units)) {
+    const drills = {};
+    for (const [root, d] of Object.entries(u.drills)) drills[root] = d.fingerprints.length;
+    out[unit] = { title: u.title.replace(/^.*UNIT \d+\s*/, ''), drills };
+  }
+  return '/* npm run build:drills の生成物。手で編集しない。 */\n' +
+    'window.BokiUnits = ' + JSON.stringify(out, null, 1) + ';\n';
 }
 
 // ゲート13の基準に、新しいドリルと末尾に足した設問だけを登録する。
@@ -197,5 +214,5 @@ function sortDeep(o) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const r = await build();
   if (!r.ok) process.exit(1);
-  console.log('OK ' + OUT + ' に ' + r.units + '単元 ' + r.total + '問を書き出した');
+  console.log('OK ' + OUT + ' と ' + UNITS + ' に ' + r.units + '単元 ' + r.total + '問を書き出した');
 }

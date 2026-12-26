@@ -262,6 +262,71 @@
     });
   }
 
+  /* ---------- 目次カードの進み具合 ---------- */
+  // 単元の完了は「全設問を1回以上解いた」で決める。正解率は条件にしない。
+  // 間違えた設問は復習ドリルが持つため、ここに混ぜると復習が終わるまで
+  // どの単元も完了にならず、先へ進んだことが見えなくなる。
+  function unitStatus(unit, drills) {
+    const roots = window.BokiUnits[unit].drills;
+    let done = 0, total = 0;
+    for (const root in roots) {
+      total += roots[root];
+      for (let q = 1; q <= roots[root]; q++) {
+        const d = drills[unit + '#' + root + '/q' + q];
+        if (d && d.attempts.length) done++;
+      }
+    }
+    return { state: !done ? 'todo' : (done < total ? 'doing' : 'done'),
+             text: done + ' / ' + total + '問' };
+  }
+
+  function phaseStatus(phase, drills) {
+    const units = Object.keys(window.BokiUnits).filter(function (u) {
+      return u.indexOf(phase + '/') === 0;
+    }).sort();
+    let done = 0, last = null;
+    units.forEach(function (u) {
+      const s = unitStatus(u, drills).state;
+      if (s === 'done') done++;
+      // 最後に開いた単元ではなく、一番先の単元を採る。前の単元を復習した
+      // だけで、進んだ位置が戻って見えるのを避ける。
+      if (s !== 'todo') last = u;
+    });
+    const state = !last ? 'todo' : (done < units.length ? 'doing' : 'done');
+    let text = '完了 ' + done + ' / ' + units.length + 'ユニット';
+    if (state === 'doing') {
+      text = 'UNIT ' + last.split('/')[1].slice(0, 2) + '「' +
+        window.BokiUnits[last].title + '」まで ／ ' + text;
+    }
+    return { state: state, text: text };
+  }
+
+  const STATE_LABEL = { todo: '未着手', doing: '学習中', done: '✓ 完了' };
+
+  function renderUnitCards() {
+    if (!window.BokiUnits) return;
+    const drills = BokiProgress.dump().drills;
+    document.querySelectorAll('a.unitcard').forEach(function (card) {
+      const key = unitKeyOf(card.pathname);
+      const phase = /^(phase\d+)\/index$/.exec(key);
+      if (!phase && !window.BokiUnits[key]) return;
+      const s = phase ? phaseStatus(phase[1], drills) : unitStatus(key, drills);
+      const old = card.querySelector('.unitcard__s');
+      if (old) old.remove();
+      const row = el('div', 'unitcard__s');
+      row.appendChild(el('span', 'chip chip--' + s.state, STATE_LABEL[s.state]));
+      row.appendChild(el('span', 'progresstext', s.text));
+      card.appendChild(row);
+    });
+  }
+
+  function initUnitCards() {
+    renderUnitCards();
+    // 単元からブラウザの「戻る」で目次に来ると、解く前の画面がそのまま
+    // 復元されることがある。
+    window.addEventListener('pageshow', function (e) { if (e.persisted) renderUnitCards(); });
+  }
+
   /* ---------- 学習メモ ---------- */
   // わからなかったことは、机を離れてから思い出して書くと粒度が粗くなる。
   // 単元ページのその場で書けるようにする。
@@ -1194,7 +1259,7 @@
   }
 
   /* ---------- 初期化 ---------- */
-  function boot() { initTheme(); initChecklists(); initNotes(); initSession(); initPager(); }
+  function boot() { initTheme(); initChecklists(); initUnitCards(); initNotes(); initSession(); initPager(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 

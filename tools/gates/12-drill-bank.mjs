@@ -17,7 +17,7 @@ export async function checkDrillBank(page, file) {
       '設問バンクがない（npm run build:drills で生成する）');
     return;
   }
-  const { build } = await import('../build-drill-bank.mjs');
+  const { build, UNITS } = await import('../build-drill-bank.mjs');
   const r = await build({ write: false });
   if (!r.ok) {
     report('assets/drills.json', '(bank)', '生成できる', '失敗',
@@ -27,5 +27,9 @@ export async function checkDrillBank(page, file) {
   if (readFileSync('assets/drills.json', 'utf8') !== r.text) {
     report('assets/drills.json', '(bank)', '単元HTMLと一致', '古い',
       '設問バンクが古い（npm run build:drills で再生成してコミットする）');
+  }
+  if (!existsSync(UNITS) || readFileSync(UNITS, 'utf8') !== r.unitsText) {
+    report(UNITS, '(bank)', '単元HTMLと一致', '古いか、ない',
+      '目次の進み具合に使う問題数が古い（npm run build:drills で再生成してコミットする）');
   }
 }
