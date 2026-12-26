@@ -276,6 +276,34 @@ try {
        [[true], [true, false, false]], '連打と答えを見た後の採点');
   });
 
+  // 目次カードの進み具合。単元は全設問を1回以上解けば、誤答があっても完了。
+  await withApp(browser, 'index.html', async (page) => {
+    eq(await page.evaluate(() => {
+      BokiProgress._reset();
+      window.BokiUnits = {
+        'phase0/01_a': { title: 'A', drills: { d: 2 } },
+        'phase1/01_b': { title: 'B', drills: { d: 1 } },
+        'phase1/02_c': { title: 'C', drills: { d: 1, e: 1 } },
+        'phase1/03_d': { title: 'D', drills: { d: 1 } },
+        'phase2/01_e': { title: 'E', drills: { d: 1 } },
+      };
+      ['phase0/01_a#d/q1', 'phase0/01_a#d/q2', 'phase1/02_c#d/q1', 'phase1/01_b#d/q1',
+       'phase1/03_d#removed/q1'].forEach((id) => BokiProgress.record(id, false));
+      for (const href of ['phase0/index.html', 'phase1/index.html', 'phase2/index.html',
+                          'phase1/01_b.html', 'phase1/02_c.html', 'phase1/03_d.html']) {
+        const a = document.createElement('a');
+        a.className = 'unitcard'; a.href = href; document.body.appendChild(a);
+      }
+      const read = () => [...document.querySelectorAll('.unitcard')].map((c) =>
+        [...c.querySelectorAll('.unitcard__s > *')].map((n) => n.textContent).join(' '));
+      const show = () => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+      show(); show();
+      return read(); }),
+       ['✓ 完了 完了 1 / 1ユニット', '学習中 UNIT 02「C」まで ／ 完了 1 / 3ユニット',
+        '未着手 完了 0 / 1ユニット', '✓ 完了 1 / 1問', '学習中 1 / 2問', '未着手 0 / 1問'],
+       '目次カードの進み具合');
+  });
+
   // エクスポートはクリップボードが使えなくても、選択済みの欄に JSON を出す。
   // LAN の http では navigator.clipboard が無く、許可が無ければ writeText が失敗する。
   for (const [label, stub] of [

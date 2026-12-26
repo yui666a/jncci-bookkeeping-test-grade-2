@@ -436,6 +436,13 @@ select:focus, input:focus { outline: 2px solid var(--accent-br); outline-offset:
 .unitcard__t { font-size: 17px; font-weight: 700; margin: 6px 0 6px; line-height: 1.5; }
 .unitcard__d { font-size: 13.5px; color: var(--muted); margin: 0; line-height: 1.75; }
 .unitcard__f { margin-top: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.unitcard__s {
+  margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border);
+  display: flex; gap: 4px 10px; align-items: center; flex-wrap: wrap;
+}
+.unitcard__s .chip { flex: none; }
+.chip--doing { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 700; }
+.chip--done  { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); font-weight: 700; }
 
 /* ---------- SVG図 ---------- */
 .figure { margin: 22px 0; }
